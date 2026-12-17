@@ -270,3 +270,33 @@ Final QA used Godot `4.7.2.stable.official.ed1daf0bf` on Windows. Graphical chec
 ## Credits and licensing
 
 **Group 9** — Role 1 UI/UX Design and Godot UI Implementation. See the [Asset Manifest](docs/ASSET_MANIFEST.md), [Asset Provenance](docs/ASSET_PROVENANCE.md) and [Third-Party Notices](docs/THIRD_PARTY_NOTICES.md) for artwork sources, font licenses and attribution.
+
+## UI Redesign Showcase
+
+Yahya Abualasab · Role 1 · `Feature/UI-Redesign`
+
+These are live Godot captures from the first three circuits of [Anas Assi’s team project](https://github.com/AnasAsSi1/RaceFusion-Role5/tree/8646f71ceecfd128a15b768d17046ff61d3b9dd7). The visual pass covers circuit art and race instruments. The original team retains credit for the game, race logic and previous artwork. See the [redesign report](docs/UI_REDESIGN_REPORT.md) for the editor workflow, preservation checks and known test failures.
+
+### Level 1 — Easy / Neon District
+
+![Easy / Neon District during a race](docs/images/ui-redesign/01_easy_after.png)
+
+| Original | Redesign |
+| --- | --- |
+| ![Original Easy / Neon District](docs/images/ui-redesign/01_easy_before.png) | ![Redesigned Easy / Neon District](docs/images/ui-redesign/01_easy_after.png) |
+
+### Level 2 — Medium / Port After Dark
+
+![Medium / Port After Dark during a race](docs/images/ui-redesign/02_medium_after.png)
+
+| Original | Redesign |
+| --- | --- |
+| ![Original Medium / Port After Dark](docs/images/ui-redesign/02_medium_before.png) | ![Redesigned Medium / Port After Dark](docs/images/ui-redesign/02_medium_after.png) |
+
+### Level 3 — Hard / Midnight Ridge
+
+![Hard / Midnight Ridge during a race](docs/images/ui-redesign/03_hard_after.png)
+
+| Original | Redesign |
+| --- | --- |
+| ![Original Hard / Midnight Ridge](docs/images/ui-redesign/03_hard_before.png) | ![Redesigned Hard / Midnight Ridge](docs/images/ui-redesign/03_hard_after.png) |
