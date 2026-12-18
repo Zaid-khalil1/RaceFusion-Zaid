@@ -43,6 +43,7 @@ The repository is public. If visibility changes to private, accept the repositor
 3. Press **F5** to run the [Main Menu](scenes/main/main.tscn) and **F8** to stop. **F6** runs the current editor scene.
 
 ### Try multiplayer and TileSets
+For a local pair in Godot 4.7.2, leave run instances at **1**, open **TwoInstances.tscn** and press **F6** once. The launcher exits and two standalone windows connect automatically. Ready up in each window and start on the host. Close both windows manually when done. F5 still opens the normal menu.
 
 Run two copies. Select **Multiplayer → Create Room** in one and join from the other using **127.0.0.1** on the same computer or the host LAN IP on UDP 7777. The host chooses the circuit. Both drivers click **Ready Up** and the host clicks **Start Race**. Use the arrow keys and Space for nitro. Return to the lobby to race again.
 
