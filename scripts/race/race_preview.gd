@@ -46,6 +46,9 @@ var best_lap_numbers: Dictionary = {}
 @onready var hud: CanvasLayer = $GameplayHUD
 
 
+var networked := false
+var guest_peak := 0.0
+
 func setup(settings: Dictionary, roster: Array[Dictionary], local_id: String, code := "") -> void:
 	var race_roster: Array[Dictionary] = roster.duplicate(true)
 
@@ -59,6 +62,11 @@ func setup(settings: Dictionary, roster: Array[Dictionary], local_id: String, co
 			"connected": true
 		})
 	provider = PROVIDER.new(settings, race_roster, local_id, code)
+	networked = RaceNet.running and provider.state.is_multiplayer()
+	if networked:
+		provider.state.session_id = str(RaceNet.session)
+		if not RaceNet.multiplayer.is_server():
+			RaceNet.results.connect(_receive_result)
 
 
 func _ready() -> void:
@@ -120,8 +128,11 @@ func _ready() -> void:
 		var local := str(racer.id) == provider.state.local_id
 		var car: Node2D = player if local else opponent
 		_apply_demo_model(car, racer.vehicle_id)
+		if networked and not local:
+			car.remote_input = true
+			car.collision_mask = player.collision_mask
 		car.setup(racer, local)
-		if local and track.id == "neon_chaos":
+		if (local or networked) and track.id == "neon_chaos":
 			car.neon_chaos_controls = true
 			car.MAX_SPEED = 510 + (car.MAX_SPEED - 350) * 0.6
 			car.NITRO_MAX_SPEED *= 1.26
@@ -130,11 +141,12 @@ func _ready() -> void:
 			# Keep the extra steering needed at race speed below a quarter turn
 			# for a 0.3 s key press, preserving each vehicle's handling difference.
 			car.TURN_SPEED += 1.5
-			provider.state.max_speed = car.NITRO_MAX_SPEED
+			if local:
+				provider.state.max_speed = car.NITRO_MAX_SPEED
 		_resize_race_car(car)
 		sprites[racer.id] = car
 
-	hud.setup(provider.state, provider.route.normalized, true)
+	hud.setup(provider.state, provider.route.normalized, not networked)
 	hud.pause_requested.connect(_pause_world)
 	hud.return_requested.connect(return_requested.emit)
 
@@ -143,7 +155,7 @@ func _ready() -> void:
 	provider.race_notification_requested.connect(hud.notify)
 	provider.race_finished.connect(_finish)
 
-	if "--developer-mode" in OS.get_cmdline_user_args():
+	if not networked and "--developer-mode" in OS.get_cmdline_user_args():
 		_bind_dev_controls()
 
 	for gate in world.get_node("Gates").get_children():
@@ -224,6 +236,15 @@ func _process(delta: float) -> void:
 	if provider == null:
 		return
 
+	if networked:
+		if not RaceNet.running:
+			return
+		if not multiplayer.is_server():
+			_client_frame()
+			return
+		if not RaceNet.loaded:
+			return
+
 	if sprites.has(provider.state.local_id):
 		var player_car = sprites[provider.state.local_id]
 
@@ -244,6 +265,12 @@ func _process(delta: float) -> void:
 				var driver = sprites[id]
 				driver.road_grip = world.grip(driver.position)
 				if driver.visible and world.blasted(driver.position):
+					if networked:
+						race_ended = true
+						for other in sprites:
+							if other != id:
+								provider.finish("finished", true, other)
+						return
 					if id == provider.state.local_id:
 						race_ended = true
 						provider.finish("blast_hit")
@@ -253,6 +280,8 @@ func _process(delta: float) -> void:
 					driver.collision_layer = 0
 					driver.collision_mask = 0
 		_update_real_position()
+	if networked and RaceNet.running:
+		_send_frame()
 
 
 func _present_frame(state: MODEL) -> void:
@@ -268,6 +297,12 @@ func _present_frame(state: MODEL) -> void:
 		car.boost = state.nitro_active and id == state.local_id
 
 		if not car.visible:
+			continue
+
+		if networked and car.has_meta("positioned"):
+			car.driving_enabled = multiplayer.is_server() and state.status == MODEL.Status.RUNNING
+			car.boost = car.nitro_active
+			screen_points[id] = car.get_global_transform_with_canvas().origin
 			continue
 
 		if id == state.local_id and car.has_meta("positioned"):
@@ -286,6 +321,9 @@ func _present_frame(state: MODEL) -> void:
 				distance = curve.get_closest_offset(local_start)
 				var spawn_guide: Transform2D = curve.sample_baked_with_rotation(distance)
 				var spawn_lane: float = 25.0 if id == state.local_id else -19.0
+				if networked:
+					var inside: bool = (id == "1") == (RaceNet.session % 2 == 0)
+					spawn_lane = 25.0 if inside else -19.0
 				next = spawn_guide.origin + spawn_guide.y * spawn_lane
 
 			var guide: Transform2D = curve.sample_baked_with_rotation(distance)
@@ -493,6 +531,12 @@ func _finish(result: Dictionary) -> void:
 	if dev_panel:
 		dev_panel.hide()
 
+	if networked and multiplayer.is_server():
+		var remote := result.duplicate(true)
+		remote.completed_laps = completed_laps.get(str(RaceNet.guest), 0)
+		remote.peak_speed = guest_peak
+		remote.progress = 1.0 if remote.winner_id == str(RaceNet.guest) else 0.0
+		RaceNet.complete(remote)
 	hud.show_finish(result)
 	race_finished.emit(result)
 
@@ -568,7 +612,7 @@ func _finish_demo_for_opponent() -> void:
 
 
 func _on_vehicle_crossed(gate_id: StringName, _gate_role: int, vehicle: Node2D) -> void:
-	if race_ended:
+	if race_ended or (networked and not multiplayer.is_server()):
 		return
 
 	if provider.state.status != MODEL.Status.RUNNING:
@@ -580,7 +624,7 @@ func _on_vehicle_crossed(gate_id: StringName, _gate_role: int, vehicle: Node2D) 
 		return
 
 	# Simulated drivers use their collision-checked route travel, not gate signals.
-	if id != provider.state.local_id:
+	if not networked and id != provider.state.local_id:
 		return
 
 	if not checkpoints_passed.has(id):
@@ -661,7 +705,7 @@ func _update_real_position() -> void:
 
 		provider.state.map_positions[id] = provider.route.to_map(car.position)
 
-		if id != provider.state.local_id:
+		if not networked and id != provider.state.local_id:
 			race_progress[id] = maxf(0.0, float(car.get_meta("ai_travel", 0.0))) / track_length
 			continue
 
@@ -696,3 +740,74 @@ func _update_real_position() -> void:
 	provider.state.position = maxi(1, ranking.find(provider.state.local_id) + 1)
 
 	hud.apply_state(provider.state)
+
+
+func _send_frame():
+	var state := provider.state
+	for id in sprites:
+		var car = sprites[id]
+		var speed: float = car.get_real_velocity().length()
+		if id != state.local_id:
+			guest_peak = maxf(guest_peak, speed)
+		RaceNet.drivers.get_node(id).frame = {
+			"session":RaceNet.session, "pose":car.transform, "speed":speed,
+			"nitro":car.nitro_amount, "boost":car.nitro_active,
+			"laps":completed_laps.get(id, 0), "rank":provider.order.find(id) + 1,
+			"elapsed":state.elapsed, "remaining":state.remaining,
+			"countdown":state.countdown, "status":state.status
+		}
+
+
+func _physics_process(_delta):
+	if Engine.is_editor_hint() or not networked or not RaceNet.running or multiplayer.is_server():
+		return
+	var mask := 0
+	var bit := 1
+	for action in ["accelerate", "brake", "nitro", "steer_left", "steer_right"]:
+		if Input.is_action_pressed(action):
+			mask |= bit
+		bit <<= 1
+	RaceNet.drive.rpc_id(1, RaceNet.session, mask)
+
+
+func _client_frame():
+	var state := provider.state
+	var points := {}
+	var leader := 1
+	for id in sprites:
+		var driver := RaceNet.drivers.get_node_or_null(id)
+		if not driver or driver.frame.get("session") != RaceNet.session:
+			return
+		var sample: Dictionary = driver.frame
+		var car = sprites[id]
+		car.transform = sample.pose
+		car.boost = sample.boost
+		car.current_speed = sample.speed
+		state.map_positions[id] = provider.route.to_map(car.position)
+		points[id] = car.get_global_transform_with_canvas().origin
+		leader = maxi(leader, sample.laps + 1)
+		if id == state.local_id:
+			state.status = sample.status
+			state.elapsed = sample.elapsed
+			state.remaining = sample.remaining
+			state.speed = sample.speed
+			state.nitro = sample.nitro
+			state.nitro_active = sample.boost
+			state.position = maxi(1, sample.rank)
+			state.lap = mini(state.total_laps, sample.laps + 1)
+			if state.countdown != sample.countdown:
+				state.countdown = sample.countdown
+				if state.countdown >= 0:
+					hud.countdown_updated(state.countdown)
+	if world.track_id == "neon_chaos" and state.status == MODEL.Status.RUNNING:
+		world.advance(mini(5, leader), state.elapsed, hud)
+	hud.apply_state(state)
+	hud.apply_player_positions(points)
+
+
+func _receive_result(result: Dictionary):
+	if result.session_id != provider.state.session_id:
+		return
+	provider.result = result
+	provider.state.status = MODEL.Status.FINISHED
+	_finish(result)

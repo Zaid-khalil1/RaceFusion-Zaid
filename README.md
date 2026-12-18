@@ -17,7 +17,7 @@ A stylized 2D street-racing project with underground garages, neon-lit streets a
 
 RACE FUSION brings vehicle customization, race setup and a local 1v1 lobby into one neon street-racing experience. FUSION AI offers guidance on vehicles, tracks and race modes. *Asphalt Legends Unite* and *Need for Speed Unbound* served as visual inspiration.
 
-The **Role 1 UI foundation** supports Role 2 driving and race telemetry. This checkout includes [Role 5's playable fourth circuit](#role-5-contribution). The lobby simulates matches locally and FUSION AI answers from local catalog data.
+The **Role 1 UI foundation** supports Role 2 driving and race telemetry. This checkout includes [Role 5's playable fourth circuit](#role-5-contribution). The lobby supports real-time ENet LAN races and FUSION AI answers from local catalog data.
 
 ## Getting started
 
@@ -44,18 +44,9 @@ The repository is public. If visibility changes to private, accept the repositor
 
 ### Try multiplayer and TileSets
 
-Enable local lobby simulation from the project directory. Use the full path to the Godot executable if it is outside your PATH.
+Run two copies. Select **Multiplayer → Create Room** in one and join from the other using **127.0.0.1** on the same computer or the host LAN IP on UDP 7777. The host chooses the circuit. Both drivers click **Ready Up** and the host clicks **Start Race**. Use the arrow keys and Space for nitro. Return to the lobby to race again.
 
-~~~bash
-godot --path . -- --developer-mode
-~~~
-
-1. Choose **Multiplayer → Create Room**. Click **DEV MODE · SIMULATION** at the bottom of the lobby, then **Simulate Join**.
-2. Choose **Configure Race → Neon Chaos** (fourth card). Check **Level 04 / Extreme**, five laps and 55 seconds, then **Confirm Settings**.
-3. Click **Ready Up** and **Remote Ready**. The host can now click **Start Race**. Changing the track resets both Ready states.
-4. At **GO**, drive with the arrows and use **Space** for nitro. The simulated rival also advances the shared hazard stages. The race keeps running while the multiplayer menu is open.
-
-Stage 7 runs both cars in one local process. The second racer is computer-controlled. Room codes and rematches use the existing mock services. Cross-device joining and network synchronization are unavailable. Normal launches hide the simulation bar. Use `NEON01` for the guest demo or `FULL02` for room-full feedback.
+See [Role 3 setup, architecture and tests](docs/ROLE_3.md). Historical UI screenshots and reports below predate the networking changes.
 
 Open a [TileSet demo scene](scenes/demos) and press **F6**, or open the [Asset Workbench](scenes/demos/asset_workbench.tscn) to inspect terrain and custom data. See the [beginner guide](docs/GETTING_STARTED.md) for more ways to test the project.
 
@@ -80,7 +71,7 @@ Browse three vehicles, compare their performance and preview six paint finishes 
 
 ### 3. Multiplayer Entry
 
-Create a local demo room or join with a room code alongside the saved Garage loadout.
+Host a LAN room or join by IP alongside the saved Garage loadout.
 
 <details>
 <summary>View screenshot</summary>
@@ -232,7 +223,7 @@ docs/                  Guides, verification, notices and screenshots
 | --- | --- | --- | --- |
 | Role 1 | UI/UX design and Godot UI | `Feature/UI-UX-Designer` | Foundation complete |
 | Role 2 | Gameplay and GDScript | Create when work starts | Pending integration |
-| Role 3 | Multiplayer networking | Create when work starts | Pending integration |
+| Role 3 | [Multiplayer networking](docs/ROLE_3.md) | Role3-zaid | LAN 1v1 |
 | Role 4 | LLM integration | Create when work starts | Pending integration |
 | Role 5 | Advanced Level Design & Development · Anas Assi | Local Role 5 checkout | Neon Chaos implemented and tested |
 

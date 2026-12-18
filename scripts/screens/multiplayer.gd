@@ -16,7 +16,7 @@ const MOCK := preload("res://scripts/lobby/mock_lobby_service.gd")
 const CARD := preload("res://scripts/components/lobby_player_card.gd")
 const DESIGN := preload("res://themes/race_fusion_design.gd")
 
-var service: RefCounted
+var service: Object
 var room: Dictionary = {}
 var cards: Array[Control] = []
 var prompt_action: Callable
@@ -49,7 +49,9 @@ var pending_request := 0
 func _ready() -> void:
 	layout_direction = LAYOUT_DIRECTION_LTR
 	if service == null:
-		service = MOCK.new()
+		service = MOCK.new() if "--mock-lobby" in OS.get_cmdline_user_args() else RaceNet
+	if service == RaceNet:
+		RaceNet.launched.connect(start_race_requested.emit)
 	create_room_requested.connect(service.create_room)
 	join_room_requested.connect(service.join_room)
 	ready_state_changed.connect(service.set_ready)
@@ -97,7 +99,7 @@ func _connect_room(joining: bool, room_code := "") -> void:
 	var request := pending_request
 	create_button.disabled = true
 	join_button.disabled = true
-	entry_notice.text = "CONNECTING TO DEMO ROOM…"
+	entry_notice.text = "CONNECTING TO HOST…"
 	$Entry/ConnectionProgress.show()
 	entry_notice.modulate = Color.WHITE
 	await get_tree().create_timer(0.28).timeout
@@ -187,13 +189,13 @@ func _error(message: String) -> void:
 func _copy() -> void:
 	GameAudio.cue("copy")
 	DisplayServer.clipboard_set(room.code)
-	room_notice.text = tr("Room code %s copied.\n%s") % [room.code, tr("Both racers are ready." if not start.disabled else RULES.start_reason(room))]
+	room_notice.text = tr("Host IP %s copied.\n%s") % [room.code, tr("Both racers are ready." if not start.disabled else RULES.start_reason(room))]
 	room_notice.modulate = Color.WHITE
 
 func _invite() -> void:
 	invite_requested.emit(room.code)
-	_prompt("SHARE ROOM CODE", tr("Share %s with a friend. This room is a local demonstration.") % room.code,
-		"COPY CODE", _copy)
+	_prompt("SHARE HOST IP", tr("Host IP %s • UDP 7777 • On this computer use 127.0.0.1.") % room.code,
+		"COPY IP", _copy)
 
 func _configure() -> void:
 	race_configuration_requested.emit(room.settings.duplicate())
@@ -201,7 +203,10 @@ func _configure() -> void:
 func _start_race() -> void:
 	if not RULES.start_reason(room).is_empty():
 		return
-	start_race_requested.emit(room.duplicate(true))
+	if service == RaceNet:
+		RaceNet.start()
+	else:
+		start_race_requested.emit(room.duplicate(true))
 
 func _ask_leave() -> void:
 	_prompt("LEAVE THIS ROOM?", "Return to Multiplayer and close your local room session.", "LEAVE ROOM",
@@ -212,6 +217,8 @@ func _back() -> void:
 		_ask_leave()
 	else:
 		pending_request += 1
+		if connecting:
+			service.leave_room()
 		back_to_menu.emit()
 
 func _prompt(title: String, body: String, action_label: String, action: Callable) -> void:

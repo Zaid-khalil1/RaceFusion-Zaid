@@ -245,7 +245,7 @@ func _bind_actions() -> void:
 
 func _return_to_menu() -> void:
 	if room_mode:
-		modal.ask("LEAVE ROOM?", "Return to the main menu and leave this mock room.",
+		modal.ask("LEAVE ROOM?", "Return to the main menu and leave this room.",
 			"LEAVE ROOM", return_to_main_menu_requested.emit, actions)
 	else:
 		return_to_main_menu_requested.emit()

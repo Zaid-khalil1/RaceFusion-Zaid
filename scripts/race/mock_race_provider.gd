@@ -125,7 +125,9 @@ func _run_for(delta: float) -> void:
 	state.speed = clampf(actual_speed, 0.0, state.max_speed)
 	peak_speed = maxf(peak_speed, actual_speed)
 
-	_update_positions()
+	# Live sessions project the actual cars onto the route in race_preview.
+	if not state.is_multiplayer() or not RaceNet.running:
+		_update_positions()
 
 	if (state.lap != previous_lap and state.lap == state.total_laps) or (state.total_laps == 1 and previous_elapsed < 1.2 and state.elapsed >= 1.2):
 		race_notification_requested.emit("FINAL LAP", "ONE LAP TO THE LINE")

@@ -72,7 +72,7 @@ func _request_return() -> void:
 	if finished:
 		return_requested.emit()
 	else:
-		modal.ask("RETURN TO MAIN MENU?", "This closes the preview and leaves the mock room." if current.is_multiplayer() else
+		modal.ask("RETURN TO MAIN MENU?", "This closes the race and leaves the room." if current.is_multiplayer() else
 			"This ends the current run and returns to the menu.", "RETURN", return_to_main_menu_requested.emit, pause_panel)
 
 func setup(state: MODEL, map_layout: PackedVector2Array, show_demo_label := false) -> void:
@@ -82,7 +82,7 @@ func setup(state: MODEL, map_layout: PackedVector2Array, show_demo_label := fals
 	context_label.text = ("SIMULATED 1V1" if state.is_multiplayer() else "RACE UI PREVIEW") if show_preview_label else ""
 	var level := RACE.DIFFICULTY.by_id(str(state.configuration.get("difficulty_id", "")))
 	if level.get("id") == "extreme":
-		context_label.text = "SIMULATED 1V1" if state.is_multiplayer() else "PLAYER VS COMPUTER"
+		context_label.text = ("SIMULATED 1V1" if show_preview_label else "LAN 1V1") if state.is_multiplayer() else "PLAYER VS COMPUTER"
 		# Leave both the upper bends and the speed readout clear.
 		notification.custom_minimum_size.y = 72
 		notification.size.y = 72

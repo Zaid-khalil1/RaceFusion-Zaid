@@ -30,6 +30,11 @@ var age := 0.0
 
 # Driving state
 var driving_enabled := false
+var remote_input := false
+
+func _held(action: String, bit: int) -> bool:
+	return (RaceNet.controls & bit) != 0 if remote_input else Input.is_action_pressed(action)
+
 var road_grip := 1.0
 var neon_chaos_controls := false
 var current_speed := 0.0
@@ -82,7 +87,7 @@ func setup(racer: Dictionary, local: bool) -> void:
 	accent = Color("#f5f500") if local else Color("#00e5ff")
 
 	# Apply vehicle performance to the local player
-	if local:
+	if local or remote_input:
 		var stats: Dictionary = vehicle.stats
 
 		MAX_SPEED = 350.0 * float(stats["SPEED"]) / 92.0
@@ -180,13 +185,13 @@ func _physics_process(delta: float) -> void:
 		nitro_active = false
 		return
 
-	var braking := Input.is_action_pressed("brake")
+	var braking := _held("brake", 2)
 	# Let Down interrupt throttle and nitro during a key transition.
-	var accelerating := Input.is_action_pressed("accelerate") and not (neon_chaos_controls and braking)
+	var accelerating := _held("accelerate", 1) and not (neon_chaos_controls and braking)
 
 	# Nitro activation
 	nitro_active = (
-		Input.is_action_pressed("nitro")
+		_held("nitro", 4)
 		and accelerating
 		and nitro_amount > 0.0
 	)
@@ -198,7 +203,7 @@ func _physics_process(delta: float) -> void:
 			nitro_amount - NITRO_DRAIN * delta
 		)
 
-	elif not Input.is_action_pressed("nitro"):
+	elif not _held("nitro", 4):
 		nitro_amount = minf(
 			1.0,
 			nitro_amount + NITRO_RECHARGE * delta
@@ -249,6 +254,9 @@ func _physics_process(delta: float) -> void:
 		"steer_left",
 		"steer_right"
 	)
+
+	if remote_input:
+		steering = float(_held("steer_right", 16)) - float(_held("steer_left", 8))
 
 	if absf(current_speed) > 5.0:
 		rotation += steering * road_grip * TURN_SPEED * delta * signf(current_speed)
